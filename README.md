@@ -22,7 +22,11 @@ uv run asp serve -c config.yaml     # see deploy/config.example.yaml
 uv run asp audit-verify -c config.yaml
 ```
 
-`deploy/agent-secrets-proxy.service` is a hardened reference systemd unit.
+`deploy/agent-secrets-proxy.service` is a hardened reference systemd unit. `deploy/requirements.txt` holds the hash-pinned runtime dependencies used for deployment (`pip install --require-hashes`). Regenerate it after changing dependencies:
+
+```sh
+uv export --frozen --no-dev --no-emit-project --format requirements-txt -o deploy/requirements.txt
+```
 
 ### Connecting Claude Code
 
