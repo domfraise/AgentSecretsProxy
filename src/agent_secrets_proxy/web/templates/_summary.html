@@ -1,0 +1,11 @@
+{% if summary %}
+<dl class="kv">
+  {% for k, v in summary.verified %}
+  <dt>{{ k }} <span class="tag verified">verified</span></dt><dd>{{ v }}</dd>
+  {% endfor %}
+  {% for k, v in summary.claimed %}
+  <dt>{{ k }} <span class="tag claimed">claimed</span></dt><dd>{{ v }}</dd>
+  {% endfor %}
+  <dt>Reason <span class="tag claimed">claimed</span></dt><dd>{{ rec.reason }}</dd>
+</dl>
+{% endif %}

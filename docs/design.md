@@ -122,7 +122,9 @@ The agent runs on the same host and can reach localhost, the tailnet and Home As
 - ASP sends notifications through its own HA user and token, not the agent's.
 - Each action ID carries a random code unique to the request (`ASP_APPROVE_<id>_<nonce>`).
 - A `mobile_app_notification_action` event is accepted only if its `context.user_id` is the approver's HA user. An event the agent fires with its own token has the agent's user ID and is rejected. **This must have an automated test.**
-- Optionally, use the Android companion app's option to require the phone to be unlocked before an action button works (to be checked).
+- The approve button sets `authenticationRequired`, which asks the companion app to require an unlocked phone. Whether Android honours this is still to be checked.
+- Requirements on the HA side: the agent's HA user must not be an approver user, and ideally not an admin. The approver's `mobile_app` webhook ID must stay secret, because anyone who knows it can make the app's webhook fire events stamped with the approver's user ID. The agent has no access to HA's `.storage`, where it is kept.
+- Events with no `user_id` (for example from automations, which the agent could create through its HA tools) are rejected.
 - The notification uses a `tag`, so `resolve` can clear it.
 
 **Dashboard channel**
@@ -131,8 +133,8 @@ The agent runs on the same host and can reach localhost, the tailnet and Home As
 
 ## Isolation
 
-- System user `asp`, no login shell. Data directory `/var/lib/asp` with mode 0700. The agent's user has no sudo rule for `asp`.
-- The systemd unit uses `ProtectHome=yes`, `NoNewPrivileges=yes`, `ProtectSystem=strict` with `ReadWritePaths=/var/lib/asp`, and `PrivateTmp=yes`.
+- System user `asp`, no login shell. Data directory `/var/lib/agent-secrets-proxy` (systemd `StateDirectory`) with mode 0700. The agent's user has no sudo rule for `asp`.
+- The systemd unit uses `ProtectHome=yes`, `NoNewPrivileges=yes`, `ProtectSystem=strict` with the state directory as the only writable path, and `PrivateTmp=yes`.
 - Its own secrets (the HA token, the Vaultwarden login, the dashboard password hash) come from the Ansible vault, which Dom populates.
 - The CDP port (`127.0.0.1:9222`) is shared with the agent. That's inherent to filling forms in the agent's browser.
 

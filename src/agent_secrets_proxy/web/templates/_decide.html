@@ -1,0 +1,5 @@
+<form method="post" action="/requests/{{ rec.id }}/decide" class="actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="approve" type="submit" name="decision" value="approve">Approve</button>
+  <button class="deny" type="submit" name="decision" value="deny">Deny</button>
+</form>

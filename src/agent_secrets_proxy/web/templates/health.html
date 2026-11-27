@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% set nav = "health" %}
+{% block head %}{% if test_rec and test_rec.status not in final_statuses %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block title %}Health · AgentSecretsProxy{% endblock %}
+{% block content %}
+<h1>Health</h1>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Component</th><th>State</th><th>Detail</th></tr></thead>
+  <tbody>
+  {% for name, h in health.items() %}
+  <tr><td>{{ name }}</td><td class="{{ 'ok' if h.ok else 'bad' }}">{{ 'OK' if h.ok else 'Problem' }}</td><td>{{ h.detail }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>Test an approval channel</h2>
+<p class="muted">Sends a harmless <code>ask</code> request through one channel only, so you can check the whole loop.</p>
+<div class="actions">
+{% for ch in channels %}
+<form method="post" action="/health/test">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="channel" value="{{ ch }}">
+  <button type="submit">Send test via {{ ch }}</button>
+</form>
+{% endfor %}
+</div>
+{% if test_rec %}
+<div class="card spaced">
+  Test request <a href="/requests/{{ test_rec.id }}"><code>{{ test_rec.id[:8] }}</code></a>:
+  <span class="status status-{{ test_rec.status }}">{{ test_rec.status }}</span> {{ test_rec.status_detail or "" }}
+</div>
+{% endif %}
+
+<h2>Recent audit log</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>#</th><th>Time</th><th>Request</th><th>Event</th><th>Data</th></tr></thead>
+  <tbody>
+  {% for e in audit %}
+  <tr><td>{{ e.seq }}</td><td>{{ e.ts | ts }}</td>
+    <td>{% if e.request_id %}<a href="/requests/{{ e.request_id }}">{{ e.request_id[:8] }}</a>{% endif %}</td>
+    <td>{{ e.event }}</td><td><pre>{{ e.data | tojson }}</pre></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

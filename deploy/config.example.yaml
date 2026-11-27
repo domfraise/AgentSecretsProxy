@@ -1,0 +1,39 @@
+# AgentSecretsProxy example config. Secrets are referenced by *_file paths owned by the
+# service user with mode 0600.
+database: /var/lib/agent-secrets-proxy/asp.db
+
+mcp:                       # for agents; keep on localhost
+  host: 127.0.0.1
+  port: 8765
+
+dashboard:                 # for the approver
+  host: 100.64.0.1         # e.g. the Tailscale address
+  port: 8766
+  public_url: http://jumpbox.example.ts.net:8766   # used for links in notifications
+  approver_name: dom
+  password_hash_file: /etc/agent-secrets-proxy/dashboard_password_hash   # from `asp hash-password`
+  cookie_secure: false     # true when served over HTTPS
+  session_ttl: 12h
+
+agents:                    # from `asp new-agent-token`
+  - name: claude
+    token_sha256: 0000000000000000000000000000000000000000000000000000000000000000
+
+channels:
+  dashboard:
+    enabled: true
+  home_assistant:
+    enabled: true
+    url: http://homeassistant.local:8123
+    token_file: /etc/agent-secrets-proxy/ha_token    # ASP's own HA user, not the agent's
+    notify_service: mobile_app_pixel_10
+    approver_user_ids:     # HA user ID(s) the approver's phone app is registered to
+      - 00000000000000000000000000000000
+    require_unlock: true
+
+policy:
+  ask:
+    require_approval: always
+    timeout: 5m
+    max_pending: 3
+    cooldown_after_deny: 0

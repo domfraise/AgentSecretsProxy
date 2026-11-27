@@ -6,16 +6,17 @@ Phases 1 to 3 are in scope. Phase 4 is stretch. See [design.md](design.md) for t
 
 Goal: a working approval loop that can't be forged, which is useful on its own.
 
-- [ ] Project skeleton: `pyproject.toml` (uv), package `agent_secrets_proxy`, ruff, pytest, CI
-- [ ] SQLite schema: requests, decisions, hash-chained audit log, plus an `asp audit verify` command
-- [ ] Request state machine and policy engine (YAML), with unit tests
-- [ ] MCP server (streamable HTTP, localhost): `list_capabilities`, `request`, `status`, `cancel`
-- [ ] Executor interface, plus the `ask` executor
-- [ ] Channel interface and approval router (fan-out, first authenticated answer wins, resolve the rest)
-- [ ] Home Assistant channel: own HA user, actionable notification with a code unique to the request, websocket listener, `context.user_id` check, clear by tag
-- [ ] Test: a forged `mobile_app_notification_action` from a non-approver token is rejected
-- [ ] Dashboard: login (argon2 hash), Pending, History, Request detail, Health with "send test approval"
-- [ ] systemd unit with hardening, plus the `agent_secrets_proxy` role in the homelab repo
+- [x] Project skeleton: `pyproject.toml` (uv), package `agent_secrets_proxy`, ruff, pytest, CI
+- [x] SQLite schema: requests, decisions, hash-chained audit log, plus an `asp audit verify` command
+- [x] Request state machine and policy engine (YAML), with unit tests
+- [x] MCP server (streamable HTTP, localhost): `list_capabilities`, `request`, `status`, `cancel`
+- [x] Executor interface, plus the `ask` executor
+- [x] Channel interface and approval router (fan-out, first authenticated answer wins, resolve the rest)
+- [x] Home Assistant channel: own HA user, actionable notification with a code unique to the request, websocket listener, `context.user_id` check, clear by tag
+- [x] Test: a forged `mobile_app_notification_action` from a non-approver token is rejected
+- [x] Dashboard: login (argon2 hash), Pending, History, Request detail, Health with "send test approval"
+- [x] systemd unit with hardening (`deploy/agent-secrets-proxy.service`)
+- [ ] `agent_secrets_proxy` role in the homelab repo
 - [ ] Connect Claude Code to the MCP server; use `ask` for confirm-first actions
 
 ## Phase 2: Vaultwarden backend and `card.fill`

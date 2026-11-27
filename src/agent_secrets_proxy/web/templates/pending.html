@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% set nav = "pending" %}
+{% block head %}<meta http-equiv="refresh" content="10">{% endblock %}
+{% block title %}Pending · AgentSecretsProxy{% endblock %}
+{% block content %}
+<h1>Pending requests</h1>
+{% if not items %}
+<p class="muted">Nothing waiting. This page refreshes every 10 seconds.</p>
+{% endif %}
+{% for rec, summary in items %}
+<div class="card">
+  <h3><a href="/requests/{{ rec.id }}">{{ summary.title if summary else rec.action }}</a>
+    <span class="status status-{{ rec.status }}">{{ rec.status }}</span></h3>
+  <div class="muted">{{ rec.action }} · from {{ rec.agent }} · {{ rec.created_at | ts }}
+    {% if rec.expires_at and rec.status == "pending" %} · expires in {{ ((rec.expires_at - now) // 60) | int }}m {{ ((rec.expires_at - now) % 60) | int }}s{% endif %}</div>
+  {% include "_summary.html" %}
+  {% if rec.status == "pending" and dashboard_enabled and "dashboard" in rec.channels %}{% include "_decide.html" %}{% endif %}
+</div>
+{% endfor %}
+{% endblock %}

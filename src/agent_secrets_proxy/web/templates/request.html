@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block head %}{% if rec.status not in final_statuses %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block title %}Request {{ rec.id[:8] }} · AgentSecretsProxy{% endblock %}
+{% block content %}
+<h1>{{ summary.title if summary else rec.action }}</h1>
+<div class="card">
+  <dl class="kv">
+    <dt>Status</dt><dd><span class="status status-{{ rec.status }}">{{ rec.status }}</span> {{ rec.status_detail or "" }}</dd>
+    <dt>Action</dt><dd>{{ rec.action }}</dd>
+    <dt>Agent</dt><dd>{{ rec.agent }}</dd>
+    <dt>Request ID</dt><dd><code>{{ rec.id }}</code></dd>
+    <dt>Created</dt><dd>{{ rec.created_at | ts }}</dd>
+    {% if rec.expires_at %}<dt>Expires</dt><dd>{{ rec.expires_at | ts }}</dd>{% endif %}
+    <dt>Channels</dt><dd>{{ rec.channels | join(", ") or "—" }}</dd>
+    {% if rec.decided_at %}<dt>Decided</dt><dd>{{ rec.decided_at | ts }} via {{ rec.decided_channel }} by {{ rec.decided_by }}</dd>{% endif %}
+    {% if rec.result %}<dt>Result</dt><dd><pre>{{ rec.result | tojson(indent=2) }}</pre></dd>{% endif %}
+  </dl>
+  {% include "_summary.html" %}
+  {% if can_decide %}{% include "_decide.html" %}{% endif %}
+</div>
+<h2>Timeline</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Time</th><th>Event</th><th>Data</th></tr></thead>
+  <tbody>
+  {% for e in timeline %}
+  <tr><td>{{ e.ts | ts }}</td><td>{{ e.event }}</td><td><pre>{{ e.data | tojson }}</pre></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% set nav = "history" %}
+{% block title %}History · AgentSecretsProxy{% endblock %}
+{% block content %}
+<h1>History</h1>
+<form method="get" class="filters">
+  <select name="status">
+    <option value="">Any status</option>
+    {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ s }}</option>{% endfor %}
+  </select>
+  <select name="action">
+    <option value="">Any action</option>
+    {% for a in actions %}<option value="{{ a }}" {{ 'selected' if a == action }}>{{ a }}</option>{% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+</form>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Created</th><th>Action</th><th>Agent</th><th>Status</th><th>Decided via</th><th>Detail</th></tr></thead>
+  <tbody>
+  {% for rec in items %}
+  <tr>
+    <td><a href="/requests/{{ rec.id }}">{{ rec.created_at | ts }}</a></td>
+    <td>{{ rec.action }}</td>
+    <td>{{ rec.agent }}</td>
+    <td><span class="status status-{{ rec.status }}">{{ rec.status }}</span></td>
+    <td>{{ rec.decided_channel or "—" }}</td>
+    <td class="muted">{{ rec.status_detail or "" }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">No requests.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p>
+  {% if page > 1 %}<a href="?status={{ status }}&action={{ action }}&page={{ page - 1 }}">← Newer</a>{% endif %}
+  {% if has_more %}<a href="?status={{ status }}&action={{ action }}&page={{ page + 1 }}">Older →</a>{% endif %}
+</p>
+{% endblock %}
