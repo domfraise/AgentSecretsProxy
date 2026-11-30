@@ -2,9 +2,10 @@
 # service user with mode 0600.
 database: /var/lib/agent-secrets-proxy/asp.db
 
-mcp:                       # for agents; keep on localhost
+mcp:                       # for agents
   host: 127.0.0.1
   port: 8765
+  allowed_hosts: []        # extra Host headers to accept, e.g. ["node-01.example.ts.net:8443"] behind tailscale serve
 
 dashboard:                 # for the approver
   host: 100.64.0.1         # e.g. the Tailscale address
@@ -22,6 +23,10 @@ agents:                    # from `asp new-agent-token`
 channels:
   dashboard:
     enabled: true
+  web_push:                # Approve/Deny buttons on enrolled phones, each tap signed by the phone
+    enabled: true
+    # vapid_key_file: defaults to vapid_private.pem next to the database, created on first start
+    # subject: defaults to dashboard.public_url (must be https: or mailto:)
   home_assistant:
     enabled: true
     url: http://homeassistant.local:8123
@@ -32,8 +37,11 @@ channels:
     require_unlock: true
 
 policy:
+  # `channels` lists which channels may approve an action. Use only web_push (and dashboard)
+  # for anything high-risk: the agent may be able to reach Home Assistant's internals.
   ask:
     require_approval: always
+    channels: [web_push, home_assistant, dashboard]
     timeout: 5m
     max_pending: 3
     cooldown_after_deny: 0

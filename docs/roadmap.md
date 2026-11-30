@@ -16,7 +16,8 @@ Goal: a working approval loop that can't be forged, which is useful on its own.
 - [x] Test: a forged `mobile_app_notification_action` from a non-approver token is rejected
 - [x] Dashboard: login (argon2 hash), Pending, History, Request detail, Health with "send test approval"
 - [x] systemd unit with hardening (`deploy/agent-secrets-proxy.service`)
-- [ ] `agent_secrets_proxy` role in the homelab repo
+- [x] Web Push channel: enrolment with a non-extractable device key, signed one-tap decisions, revoke, encrypted payloads
+- [ ] `agent_secrets_proxy` role in the homelab repo (on node-01, HTTPS via `tailscale serve`)
 - [ ] Connect Claude Code to the MCP server; use `ask` for confirm-first actions
 
 ## Phase 2: Vaultwarden backend and `card.fill`
@@ -40,7 +41,7 @@ Goal: a working approval loop that can't be forged, which is useful on its own.
 
 ## Phase 4: stretch
 
-- [ ] More channels: ntfy, Telegram
+- [ ] More channels: ntfy, Telegram (Web Push was moved into phase 1)
 - [ ] Screenshot in the HA notification
 - [ ] Passkey or fingerprint login (WebAuthn) for dashboard approvals
 - [ ] Stripe Link agent wallet as a second card option (single-use card per approved purchase); check UK availability

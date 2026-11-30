@@ -127,6 +127,15 @@ The agent runs on the same host and can reach localhost, the tailnet and Home As
 - Events with no `user_id` (for example from automations, which the agent could create through its HA tools) are rejected.
 - The notification uses a `tag`, so `resolve` can clear it.
 
+**Web Push channel** (the strong one-tap channel)
+- Enrolment (behind the dashboard login, over HTTPS): the phone's browser creates an ECDSA P-256 key pair with a **non-extractable** private key, subscribes to push, and registers the public key and subscription.
+- Each approval push carries a random one-time challenge. Payloads are end-to-end encrypted (RFC 8291 `aes128gcm`, with VAPID), so the push service can't read them.
+- Tapping Approve or Deny makes the service worker sign `asp-approval|<request_id>|<decision>|<challenge>` and post it to `/push/decide`. ASP accepts it only if the signature verifies against an enrolled, unrevoked device and the challenge is the one sent for that request. A challenge works once.
+- The agent can't produce a valid decision: it would need the device's private key. Enrolling a new device needs the dashboard password.
+- A push service answer of 404 or 410 revokes the device's subscription automatically. Devices can be revoked on the dashboard.
+
+**Why HA buttons aren't enough for high-risk actions:** on node-01, Home Assistant runs as a rootless container under the same user the agent can SSH in as. The agent could read HA's `.storage`, including the phone's `mobile_app` webhook ID, and fire a reply stamped as the approver. So policy restricts deploys and card fills to `web_push` (and `dashboard`); HA buttons are only for low-risk `ask` requests.
+
 **Dashboard channel**
 - Approving or denying requires a login session. In phase 1 the password is stored as an argon2 hash in the Ansible vault; passkey or fingerprint login (WebAuthn) is a phase 4 upgrade.
 - CSRF protection, `SameSite=Strict` cookies, and the service bound to the Tailscale address. Tailscale is an extra layer, not the protection, because the agent is on the tailnet too.

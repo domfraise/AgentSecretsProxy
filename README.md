@@ -4,12 +4,12 @@ Lets an AI agent use secrets (payment cards, website logins, API tokens) without
 
 The agent asks AgentSecretsProxy (ASP) to do something, such as "fill my card into this checkout". ASP checks the page for itself and asks you to approve through Home Assistant or its dashboard. If you approve, ASP does the action. The agent gets back a result, never the secret.
 
-Status: phase 1 (approval loop) is built: the `ask` action, the Home Assistant and dashboard channels, the MCP interface and the audit log. Card and login filling come in phases 2 and 3. See [docs/design.md](docs/design.md) and [docs/roadmap.md](docs/roadmap.md).
+Status: phase 1 (approval loop) is built: the `ask` action, the Web Push, Home Assistant and dashboard channels, the MCP interface and the audit log. Card and login filling come in phases 2 and 3. See [docs/design.md](docs/design.md) and [docs/roadmap.md](docs/roadmap.md).
 
 ## How it fits together
 
 - **Agents** connect over MCP (streamable HTTP on localhost) with a bearer token, and call `list_capabilities`, `request`, `status` and `cancel`.
-- **Approvers** get a Home Assistant actionable notification on their phone, and can also use the dashboard. The first authenticated answer wins.
+- **Approvers** get Approve/Deny buttons in their phone's notification shade. Web Push taps are signed by a key that never leaves the phone. Home Assistant notifications and the dashboard also work. Policy says which channels may approve each action, and the first authenticated answer wins.
 - **ASP** runs as its own system user, so the agent's Unix user can't read its data or secrets.
 
 ## Running it
@@ -34,6 +34,10 @@ uv export --frozen --no-dev --no-emit-project --format requirements-txt -o deplo
 claude mcp add --transport http agent-secrets-proxy http://127.0.0.1:8765/mcp \
   --header "Authorization: Bearer <token from asp new-agent-token>"
 ```
+
+### Enrolling a phone for Web Push
+
+The dashboard must be served over HTTPS (for example with `tailscale serve`). On the phone, in Chrome: open the dashboard, log in, go to **Devices** and tap **Enable approvals on this phone**. Then use **Health → Send test via web_push**.
 
 ### Home Assistant requirements
 
