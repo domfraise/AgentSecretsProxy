@@ -45,6 +45,8 @@ class AgentConfig:
 class McpConfig:
     host: str = "127.0.0.1"
     port: int = 8765
+    # Extra Host header values to accept (e.g. "node-01.example.ts.net:8443" behind a proxy).
+    allowed_hosts: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -69,6 +71,13 @@ class HomeAssistantConfig:
 
 
 @dataclass
+class WebPushConfig:
+    enabled: bool = False
+    vapid_key_file: str | None = None  # created on first start if missing
+    subject: str | None = None  # VAPID contact: an https: or mailto: URL
+
+
+@dataclass
 class ActionPolicyConfig:
     require_approval: str = "always"  # always | never | deny
     channels: list[str] | None = None  # None means every enabled channel
@@ -86,6 +95,7 @@ class Config:
     dashboard: DashboardConfig
     agents: list[AgentConfig]
     home_assistant: HomeAssistantConfig
+    web_push: WebPushConfig
     dashboard_channel_enabled: bool
     policy: dict[str, ActionPolicyConfig]
 
@@ -148,15 +158,25 @@ def config_from_dict(raw: dict[str, Any]) -> Config:
             raise ValueError(f"home_assistant channel is missing: {', '.join(missing)}")
 
     dash_channel = channels.get("dashboard", {}).get("enabled", True)
+    web_push = WebPushConfig(**channels.get("web_push", {}))
+    database = raw.get("database", "asp.db")
+    if web_push.enabled:
+        if not web_push.vapid_key_file:
+            web_push.vapid_key_file = str(Path(database).parent / "vapid_private.pem")
+        if not web_push.subject:
+            web_push.subject = dashboard.public_url or "https://localhost"
+        if not web_push.subject.startswith(("https://", "mailto:")):
+            raise ValueError("web_push subject must be an https: or mailto: URL")
 
     policy = {name: _policy_from_dict(p or {}) for name, p in raw.get("policy", {}).items()}
 
     return Config(
-        database=raw.get("database", "asp.db"),
+        database=database,
         mcp=mcp,
         dashboard=dashboard,
         agents=agents,
         home_assistant=ha,
+        web_push=web_push,
         dashboard_channel_enabled=dash_channel,
         policy=policy,
     )

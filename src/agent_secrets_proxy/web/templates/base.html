@@ -6,6 +6,8 @@
   {% block head %}{% endblock %}
   <title>{% block title %}AgentSecretsProxy{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#161615">
 </head>
 <body>
 {% if logged_in %}
@@ -15,6 +17,7 @@
     <a href="/" class="{{ 'active' if nav == 'pending' }}">Pending</a>
     <a href="/history" class="{{ 'active' if nav == 'history' }}">History</a>
     <a href="/health" class="{{ 'active' if nav == 'health' }}">Health</a>
+    <a href="/devices" class="{{ 'active' if nav == 'devices' }}">Devices</a>
     <form method="post" action="/logout" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit">Log out</button>

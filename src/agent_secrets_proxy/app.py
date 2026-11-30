@@ -6,10 +6,12 @@ import asyncio
 import logging
 
 import uvicorn
+from mcp.server.transport_security import TransportSecuritySettings
 
 from .broker import Broker
 from .channels import DashboardChannel, HomeAssistantChannel
 from .channels.base import Channel
+from .channels.web_push import WebPushChannel
 from .config import Config
 from .db import Database
 from .executors import default_executors
@@ -34,15 +36,26 @@ def build(cfg: Config) -> tuple[Broker, object, object]:
             approver_user_ids=ha.approver_user_ids, require_unlock=ha.require_unlock,
             dashboard_url=cfg.dashboard.public_url,
         )
+    web_push = None
+    if cfg.web_push.enabled:
+        web_push = WebPushChannel(db, cfg.web_push.vapid_key_file, cfg.web_push.subject or "",
+                                  dashboard_url=cfg.dashboard.public_url)
+        channels[web_push.name] = web_push
     policy = PolicyEngine(cfg.policy, enabled_channels=list(channels))
     broker = Broker(db, policy, default_executors(), channels)
 
     mcp = build_mcp(broker)
+    security = None
+    if cfg.mcp.allowed_hosts:
+        hosts = [f"{cfg.mcp.host}:*", "127.0.0.1:*", "localhost:*", *cfg.mcp.allowed_hosts]
+        security = TransportSecuritySettings(enable_dns_rebinding_protection=True,
+                                             allowed_hosts=hosts, allowed_origins=[])
     mcp_app = BearerAuth(
-        mcp.streamable_http_app(stateless_http=True, json_response=True, host=cfg.mcp.host),
+        mcp.streamable_http_app(stateless_http=True, json_response=True, host=cfg.mcp.host,
+                                transport_security=security),
         cfg.agents,
     )
-    dashboard_app = build_dashboard(broker, cfg.dashboard, dashboard_channel)
+    dashboard_app = build_dashboard(broker, cfg.dashboard, dashboard_channel, web_push=web_push)
     return broker, mcp_app, dashboard_app
 
 

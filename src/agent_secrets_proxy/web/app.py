@@ -18,12 +18,13 @@ from typing import Any
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from ..broker import Broker, RequestError
 from ..channels.dashboard import DashboardChannel
+from ..channels.web_push import WebPushChannel
 from ..config import DashboardConfig
 from ..models import FINAL_STATUSES, Status
 
@@ -34,7 +35,8 @@ LOCKOUT_FAILURES = 5
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
-        "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
+        "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; "
+        "connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'self'; "
         "frame-ancestors 'none'; base-uri 'none'"
     ),
     "X-Frame-Options": "DENY",
@@ -56,7 +58,7 @@ def _fmt_ts(ts: float | None) -> str:
 
 def build_dashboard(broker: Broker, cfg: DashboardConfig,
                     dashboard_channel: DashboardChannel | None,
-                    clock=time.time) -> FastAPI:
+                    clock=time.time, web_push: WebPushChannel | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
@@ -83,7 +85,8 @@ def build_dashboard(broker: Broker, cfg: DashboardConfig,
 
     def render(request: Request, name: str, session: dict[str, Any] | None, **ctx: Any):
         ctx.update(request=request, csrf=session["csrf"] if session else "",
-                   approver=cfg.approver_name, logged_in=session is not None)
+                   approver=cfg.approver_name, logged_in=session is not None,
+                   web_push_enabled=web_push is not None)
         return templates.TemplateResponse(request, name, ctx)
 
     def summary_for(rec):
@@ -213,5 +216,70 @@ def build_dashboard(broker: Broker, cfg: DashboardConfig,
         except RequestError as e:
             return Response(f"Could not create test request: {e}", status_code=400)
         return RedirectResponse(f"/health?test={rec.id}", status_code=303)
+
+    # ── web push devices ───────────────────────────────────────────────────
+
+    @app.get("/sw.js")
+    async def service_worker():
+        return FileResponse(HERE / "static" / "sw.js", media_type="application/javascript",
+                            headers={"Service-Worker-Allowed": "/"})
+
+    @app.get("/manifest.webmanifest")
+    async def manifest():
+        return JSONResponse({
+            "name": "AgentSecretsProxy", "short_name": "ASP", "start_url": "/",
+            "display": "standalone", "background_color": "#161615", "theme_color": "#161615",
+        }, media_type="application/manifest+json")
+
+    @app.get("/devices", response_class=HTMLResponse)
+    async def devices(request: Request):
+        session = session_for(request)
+        if not session:
+            return to_login()
+        return render(request, "devices.html", session,
+                      devices=db.list_devices(include_revoked=True),
+                      vapid_key=web_push.application_server_key if web_push else None)
+
+    @app.post("/devices/enrol")
+    async def enrol(request: Request):
+        session = session_for(request)
+        if not session:
+            return JSONResponse({"error": "login required"}, status_code=401)
+        if not check_csrf(session, request.headers.get("x-csrf-token", "")):
+            return JSONResponse({"error": "invalid CSRF token"}, status_code=403)
+        if web_push is None:
+            return JSONResponse({"error": "web push is disabled"}, status_code=400)
+        try:
+            body = await request.json()
+            device_id = web_push.enrol(str(body.get("name", "")), str(body.get("public_key", "")),
+                                       body.get("subscription") or {})
+        except (ValueError, TypeError, AttributeError) as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        return JSONResponse({"device_id": device_id})
+
+    @app.post("/devices/{device_id}/revoke")
+    async def revoke(request: Request, device_id: str, csrf: str = Form("")):
+        session = session_for(request)
+        if not session:
+            return to_login()
+        if not check_csrf(session, csrf):
+            return Response("Invalid CSRF token", status_code=403)
+        db.revoke_device(device_id, f"revoked by {cfg.approver_name}")
+        db.audit("device_revoked", device_id=device_id)
+        return RedirectResponse("/devices", status_code=303)
+
+    @app.post("/push/decide")
+    async def push_decide(request: Request):
+        """Called by the phone's service worker. Authenticated by the device signature, not
+        by a login session."""
+        if web_push is None:
+            return JSONResponse({"error": "web push is disabled"}, status_code=404)
+        try:
+            body = await request.json()
+            args = [str(body[k]) for k in ("request_id", "decision", "device_id", "signature")]
+        except (ValueError, KeyError, TypeError):
+            return JSONResponse({"error": "bad request"}, status_code=400)
+        ok, message = await web_push.handle_signed_decision(*args)
+        return JSONResponse({"ok": ok, "message": message}, status_code=200 if ok else 403)
 
     return app

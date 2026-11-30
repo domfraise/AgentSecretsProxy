@@ -61,6 +61,17 @@ CREATE TABLE IF NOT EXISTS login_attempts (
     ts REAL NOT NULL,
     ok INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS devices (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    public_key TEXT NOT NULL,      -- base64 SPKI of the device's ECDSA P-256 key
+    subscription TEXT NOT NULL,    -- JSON push subscription
+    last_used_at REAL,
+    revoked_at REAL,
+    revoked_reason TEXT
+);
 """
 
 
@@ -292,6 +303,49 @@ class Database:
             self._conn.execute(
                 "INSERT INTO login_attempts (ts, ok) VALUES (?, ?)", (self._clock(), int(ok))
             )
+
+    # ── push devices ───────────────────────────────────────────────────────
+
+    def add_device(self, device_id: str, name: str, public_key: str,
+                   subscription: dict[str, Any]) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO devices (id, name, created_at, public_key, subscription)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (device_id, name, self._clock(), public_key, canonical(subscription)),
+            )
+
+    @staticmethod
+    def _row_to_device(r: sqlite3.Row) -> dict[str, Any]:
+        d = dict(r)
+        d["subscription"] = json.loads(d["subscription"])
+        return d
+
+    def get_device(self, device_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            r = self._conn.execute("SELECT * FROM devices WHERE id = ?", (device_id,)).fetchone()
+        return self._row_to_device(r) if r else None
+
+    def list_devices(self, include_revoked: bool = False) -> list[dict[str, Any]]:
+        sql = "SELECT * FROM devices"
+        if not include_revoked:
+            sql += " WHERE revoked_at IS NULL"
+        with self._lock:
+            rows = self._conn.execute(sql + " ORDER BY created_at").fetchall()
+        return [self._row_to_device(r) for r in rows]
+
+    def revoke_device(self, device_id: str, reason: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE devices SET revoked_at = ?, revoked_reason = ?"
+                " WHERE id = ? AND revoked_at IS NULL",
+                (self._clock(), reason, device_id),
+            )
+
+    def touch_device(self, device_id: str) -> None:
+        with self._lock:
+            self._conn.execute("UPDATE devices SET last_used_at = ? WHERE id = ?",
+                               (self._clock(), device_id))
 
     def failed_logins_since(self, since: float) -> int:
         with self._lock:
