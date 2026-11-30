@@ -29,6 +29,20 @@ def parse_duration(value: Any) -> int:
     return int(m.group(1)) * _UNITS[m.group(2)]
 
 
+def vapid_subject_from_url(url: str | None) -> str:
+    """A VAPID `sub` from the dashboard URL: push services want https://host, no port or path."""
+    from urllib.parse import urlsplit
+
+    host = urlsplit(url).hostname if url else None
+    return f"https://{host}" if host else "https://localhost"
+
+
+def valid_vapid_subject(sub: str) -> bool:
+    from py_vapid import _check_sub
+
+    return bool(_check_sub(sub))
+
+
 def _read_secret(path: str | None) -> str | None:
     if not path:
         return None
@@ -164,9 +178,10 @@ def config_from_dict(raw: dict[str, Any]) -> Config:
         if not web_push.vapid_key_file:
             web_push.vapid_key_file = str(Path(database).parent / "vapid_private.pem")
         if not web_push.subject:
-            web_push.subject = dashboard.public_url or "https://localhost"
-        if not web_push.subject.startswith(("https://", "mailto:")):
-            raise ValueError("web_push subject must be an https: or mailto: URL")
+            web_push.subject = vapid_subject_from_url(dashboard.public_url)
+        if not valid_vapid_subject(web_push.subject):
+            raise ValueError("web_push subject must be mailto:user@host or https://host "
+                             f"(no port or path), not {web_push.subject!r}")
 
     policy = {name: _policy_from_dict(p or {}) for name, p in raw.get("policy", {}).items()}
 

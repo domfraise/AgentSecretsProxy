@@ -304,7 +304,10 @@ async def test_real_encryption_round_trip(db, tmp_path):
                serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)),
                     "auth": b64u(auth)}}
 
-    wp = WebPushChannel(db, tmp_path / "v.pem", "https://asp.example")
+    from agent_secrets_proxy.config import vapid_subject_from_url
+
+    subject = vapid_subject_from_url("https://node-01.tail7aa9c6.ts.net:8443")
+    wp = WebPushChannel(db, tmp_path / "v.pem", subject)
     broker = make_broker(db, {"web_push": wp})
     await broker.start()
     db.add_device("dev1", "Pixel", FakePhone().public_spki_b64, sub)  # bypass https check
@@ -320,3 +323,4 @@ async def test_real_encryption_round_trip(db, tmp_path):
     payload = json.loads(plain)
     assert payload["type"] == "approval" and payload["request_id"] == rec.id
     assert len(payload["challenge"]) == 32
+    assert db.get_request(rec.id).status == Status.PENDING  # the send succeeded

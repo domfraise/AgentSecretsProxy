@@ -88,3 +88,21 @@ def test_config_policy_parsing():
     cfg = config_from_dict({"policy": {"ask": {"timeout": "2m", "cooldown_after_deny": "10m"}}})
     assert cfg.policy["ask"].timeout_s == 120
     assert cfg.policy["ask"].cooldown_after_deny_s == 600
+
+
+def test_vapid_subject_drops_port_and_path():
+    cfg = config_from_dict({
+        "dashboard": {"public_url": "https://node-01.tail7aa9c6.ts.net:8443/x"},
+        "channels": {"web_push": {"enabled": True}}})
+    assert cfg.web_push.subject == "https://node-01.tail7aa9c6.ts.net"
+
+
+def test_vapid_subject_rejected_if_push_services_would_refuse_it():
+    import pytest
+
+    with pytest.raises(ValueError, match="no port"):
+        config_from_dict({"channels": {"web_push": {
+            "enabled": True, "subject": "https://node-01.example.ts.net:8443"}}})
+    cfg = config_from_dict({"channels": {"web_push": {
+        "enabled": True, "subject": "mailto:me@example.com"}}})
+    assert cfg.web_push.subject == "mailto:me@example.com"
